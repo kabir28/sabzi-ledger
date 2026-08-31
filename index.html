@@ -734,7 +734,7 @@
       cart = [];
       await storageSet("current-cart", cart);
       renderCart();
-      showMsg($("saveMsg"), "Saved " + rupees(payload.total) + " for " + payload.date + ". [DEBUG] " + resultText, "ok");
+      showMsg($("saveMsg"), "Saved " + rupees(payload.total) + " for " + payload.date + ". Check your sheet for the new row.", "ok");
     }catch(err){
       showMsg($("saveMsg"), "Could not save to the sheet (" + err.message + "). Check the connection URL, that the script is deployed with the latest version, and your internet, then try again — nothing was cleared.", "err");
     }finally{
