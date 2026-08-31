@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sabzi Ledger — Daily Vegetable Purchase Tracker</title>
+<style>
+  :root{
+    --paper:#FAF6EC;
+    --paper-edge:#F1EBDA;
+    --ink:#2B2A25;
+    --ink-soft:#5B5848;
+    --leaf:#33553D;
+    --leaf-deep:#22392A;
+    --leaf-pale:#E7EEDF;
+    --clay:#BD5B2A;
+    --line:#D8CFB6;
+    --danger:#9A3324;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper-edge);
+    color:var(--ink);
+    font-family: ui-sans-serif, "Segoe UI", Helvetica, Arial, sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:28px 14px 60px;
+  }
+  .sheet{
+    width:100%;
+    max-width:460px;
+    background:var(--paper);
+    border:1px solid var(--line);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.02), 0 18px 40px -24px rgba(43,42,37,0.35);
+  }
+  header.top{
+    background:var(--leaf);
+    color:var(--paper);
+    padding:22px 22px 18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+  }
+  header.top h1{
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size:1.5rem;
+    font-weight:600;
+    margin:0 0 4px;
+    letter-spacing:0.2px;
+  }
+  header.top .date{
+    font-size:0.85rem;
+    color:#CFE0CE;
+  }
+  .gear-btn{
+    background:transparent;
+    border:1px solid rgba(250,246,236,0.4);
+    color:var(--paper);
+    border-radius:50%;
+    width:34px;height:34px;
+    font-size:1rem;
+    cursor:pointer;
+    line-height:1;
+    flex-shrink:0;
+  }
+  .gear-btn:hover{background:rgba(250,246,236,0.12);}
+
+  section{
+    padding:20px 22px;
+    border-bottom:1px dashed var(--line);
+  }
+  section:last-child{border-bottom:none;}
+
+  .label{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    margin:0 0 8px;
+  }
+
+  .add-row{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  select, input[type=number], input[type=text], input[type=url]{
+    width:100%;
+    padding:10px 11px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    font-size:0.98rem;
+    border-radius:3px;
+    font-family:inherit;
+  }
+  select:focus, input:focus{outline:2px solid var(--leaf); outline-offset:1px;}
+  .two-col{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .qty-row{
+    display:flex;
+    gap:6px;
+  }
+  .qty-row input{flex:1; min-width:0;}
+  .qty-row select{flex:none; width:76px; padding:10px 4px;}
+  .field-label{
+    display:block;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-bottom:4px;
+  }
+  .amount-preview{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:8px 2px 2px;
+    font-size:0.9rem;
+    color:var(--ink-soft);
+  }
+  .amount-preview b{
+    font-variant-numeric: tabular-nums;
+    color:var(--clay);
+    font-size:1.05rem;
+  }
+  .btn{
+    border:none;
+    cursor:pointer;
+    font-family:inherit;
+    font-size:0.95rem;
+    padding:11px 16px;
+    border-radius:3px;
+  }
+  .btn-primary{
+    background:var(--leaf);
+    color:var(--paper);
+    width:100%;
+    margin-top:6px;
+  }
+  .btn-primary:hover{background:var(--leaf-deep);}
+  .btn-primary:disabled{background:#B9B49E; cursor:not-allowed;}
+  .btn-ghost{
+    background:transparent;
+    color:var(--leaf-deep);
+    border:1px solid var(--leaf);
+    width:100%;
+  }
+  .btn-ghost:hover{background:var(--leaf-pale);}
+
+  .cart-empty{
+    color:var(--ink-soft);
+    font-size:0.9rem;
+    padding:6px 0;
+  }
+  .cart-line{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:9px 0;
+    border-bottom:1px dotted var(--line);
+    gap:10px;
+  }
+  .cart-line:last-of-type{border-bottom:none;}
+  .cart-line .name{
+    font-weight:600;
+    font-size:0.95rem;
+  }
+  .cart-line .meta{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+  }
+  .cart-line .amt{
+    font-variant-numeric: tabular-nums;
+    color:var(--clay);
+    font-weight:600;
+    white-space:nowrap;
+  }
+  .cart-line .del{
+    background:none;border:none;color:var(--danger);
+    cursor:pointer; font-size:0.95rem; padding:2px 4px;
+    flex-shrink:0;
+  }
+  .total-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--ink);
+  }
+  .total-row .t-label{
+    font-family: Georgia, serif;
+    font-size:1rem;
+  }
+  .total-row .t-amt{
+    font-variant-numeric: tabular-nums;
+    font-size:1.4rem;
+    font-weight:700;
+    color:var(--clay);
+  }
+
+  details{margin-top:2px;}
+  summary{
+    cursor:pointer;
+    font-size:0.85rem;
+    color:var(--leaf-deep);
+    padding:4px 0;
+    list-style:none;
+  }
+  summary::-webkit-details-marker{display:none;}
+  summary:before{content:"▸ "; }
+  details[open] summary:before{content:"▾ ";}
+  .manage-list{margin-top:10px; display:flex; flex-direction:column; gap:8px;}
+  .manage-row{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .manage-row input{flex:1;}
+  .manage-row .price-input{max-width:90px; flex:none;}
+  .manage-row .del{
+    background:none;border:none;color:var(--danger);
+    cursor:pointer; font-size:1rem; flex-shrink:0;
+  }
+  .add-veg-row{
+    display:flex; gap:8px; margin-top:12px;
+  }
+  .add-veg-row input{flex:1;}
+  .add-veg-row .price-input{max-width:90px; flex:none;}
+  .add-veg-row button{
+    background:var(--leaf); color:var(--paper); border:none;
+    border-radius:3px; padding:0 14px; cursor:pointer; flex-shrink:0;
+  }
+
+  .msg{
+    font-size:0.85rem;
+    padding:9px 10px;
+    border-radius:3px;
+    margin-top:10px;
+  }
+  .msg.ok{background:var(--leaf-pale); color:var(--leaf-deep);}
+  .msg.err{background:#F6E2DC; color:var(--danger);}
+  .msg.info{background:#EFEADA; color:var(--ink-soft);}
+
+  .setup-steps{
+    font-size:0.82rem;
+    color:var(--ink-soft);
+    line-height:1.5;
+    background:var(--leaf-pale);
+    padding:12px;
+    border-radius:3px;
+    margin-top:10px;
+  }
+  .setup-steps ol{margin:6px 0 0; padding-left:20px;}
+  .setup-steps code{
+    background:#fff;
+    padding:1px 4px;
+    border-radius:2px;
+    font-size:0.8rem;
+  }
+  footer.note{
+    text-align:center;
+    font-size:0.75rem;
+    color:var(--ink-soft);
+    padding:14px 22px 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet" id="app">
+  <header class="top">
+    <div>
+      <h1>Sabzi Ledger</h1>
+      <div class="date" id="todayLabel"></div>
+    </div>
+    <button class="gear-btn" id="settingsToggle" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <section id="settingsSection" style="display:none;">
+    <p class="label">Google Sheet connection</p>
+    <label class="field-label">Apps Script Web App URL</label>
+    <input type="url" id="webAppUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <button class="btn btn-ghost" id="saveUrlBtn" style="margin-top:10px;">Save connection</button>
+    <div id="urlMsg"></div>
+    <details>
+      <summary>How do I get this URL?</summary>
+      <div class="setup-steps">
+        Full copy-paste steps and the script code are in the chat reply.
+        In short: open your Google Sheet → Extensions → Apps Script → paste
+        the provided code → Deploy → New deployment → type "Web app" →
+        access "Anyone" → Deploy → copy the URL it gives you into the box above.
+      </div>
+    </details>
+  </section>
+
+  <section id="transferSection" style="display:none;">
+    <p class="label">Move to a new device</p>
+    <button class="btn btn-ghost" id="exportBtn">Get my setup code</button>
+    <div id="exportBlock" style="display:none; margin-top:10px;">
+      <label class="field-label">Copy this and paste it into "Import a setup code" on your new device</label>
+      <textarea id="exportOutput" readonly rows="4" style="width:100%; font-family:monospace; font-size:0.78rem; padding:8px; border:1px solid var(--line); border-radius:3px; resize:vertical;"></textarea>
+      <button class="btn btn-ghost" id="copyExportBtn" style="margin-top:8px;">Copy code</button>
+    </div>
+
+    <button class="btn btn-ghost" id="showImportBtn" style="margin-top:10px;">Import a setup code</button>
+    <div id="importBlock" style="display:none; margin-top:10px;">
+      <label class="field-label">Paste the code from your other device</label>
+      <textarea id="importInput" rows="4" placeholder="Paste code here" style="width:100%; font-family:monospace; font-size:0.78rem; padding:8px; border:1px solid var(--line); border-radius:3px; resize:vertical;"></textarea>
+      <button class="btn btn-primary" id="importBtn" style="margin-top:8px;">Import setup</button>
+    </div>
+    <div id="transferMsg"></div>
+  </section>
+
+  <section>
+    <p class="label">Add to today's purchase</p>
+    <div class="add-row">
+      <div>
+        <label class="field-label">Vegetable</label>
+        <select id="vegSelect">
+          <option value="">— choose —</option>
+        </select>
+      </div>
+      <div class="two-col">
+        <div>
+          <label class="field-label">Price (₹)</label>
+          <div class="qty-row">
+            <input type="number" id="priceInput" min="0" step="0.5" placeholder="0">
+            <select id="priceUnit">
+              <option value="kg" selected>/kg</option>
+              <option value="500g">/500g</option>
+              <option value="250g">/250g</option>
+              <option value="100g">/100g</option>
+              <option value="g">/g</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Quantity</label>
+          <div class="qty-row">
+            <input type="number" id="qtyInput" min="0" step="0.05" placeholder="0">
+            <select id="qtyUnit">
+              <option value="kg" selected>kg</option>
+              <option value="g">g</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="amount-preview">
+        <span>Line amount</span>
+        <b id="linePreview">₹0.00</b>
+      </div>
+      <button class="btn btn-primary" id="addItemBtn">+ Add item</button>
+      <div id="addMsg"></div>
+    </div>
+
+    <details style="margin-top:16px;">
+      <summary>Manage vegetable list</summary>
+      <div class="manage-list" id="manageList"></div>
+      <div class="add-veg-row">
+        <input type="text" id="newVegName" placeholder="New vegetable name">
+        <input type="number" class="price-input" id="newVegPrice" placeholder="₹/kg" min="0" step="0.5">
+        <button id="addVegBtn">Add</button>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <p class="label">Today's purchase</p>
+    <div id="cartList"><div class="cart-empty">Nothing added yet.</div></div>
+    <div class="total-row">
+      <span class="t-label">Total</span>
+      <span class="t-amt" id="totalAmt">₹0.00</span>
+    </div>
+    <button class="btn btn-primary" id="saveSheetBtn" style="margin-top:16px;" disabled>Save purchase to Google Sheet</button>
+    <div id="saveMsg"></div>
+  </section>
+
+  <footer class="note">Vegetable list and connection settings are saved on this device.</footer>
+</div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+
+  let veggies = [];   // [{id,name,price}]
+  let cart = [];       // [{id,name,price,qty,amount}]
+  let webAppUrl = "";
+
+  const todayISO = () => {
+    const d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  };
+  const todayPretty = () => {
+    const d = new Date();
+    return d.toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  };
+  const rupees = (n) => "₹" + (Math.round(n*100)/100).toFixed(2);
+  const uid = () => Math.random().toString(36).slice(2,9);
+  const capitalize = (s) => s.length ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+  const STORAGE_PREFIX = "sabzi-ledger:";
+  async function storageGet(key){
+    try{
+      const raw = localStorage.getItem(STORAGE_PREFIX + key);
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){ return null; }
+  }
+  async function storageSet(key, value){
+    try{ localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value)); }
+    catch(e){ console.error("storage set failed", key, e); }
+  }
+
+  function showMsg(el, text, kind){
+    el.innerHTML = '<div class="msg '+kind+'">'+text+'</div>';
+  }
+  function clearMsg(el){ el.innerHTML = ""; }
+
+  // ---------- init ----------
+  async function init(){
+    $("todayLabel").textContent = todayPretty();
+
+    const savedVeg = await storageGet("veggies-list");
+    veggies = savedVeg || [];
+
+    const savedCart = await storageGet("current-cart");
+    cart = savedCart || [];
+
+    const savedCfg = await storageGet("sheet-config");
+    webAppUrl = (savedCfg && savedCfg.webAppUrl) || "";
+    $("webAppUrl").value = webAppUrl;
+
+    renderVegSelect();
+    renderManageList();
+    renderCart();
+    wireEvents();
+  }
+
+  // ---------- rendering ----------
+  function renderVegSelect(){
+    const sel = $("vegSelect");
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— choose —</option>';
+    veggies.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(v=>{
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = v.name;
+      sel.appendChild(opt);
+    });
+    if (veggies.some(v=>v.id===current)) sel.value = current;
+  }
+
+  function renderManageList(){
+    const wrap = $("manageList");
+    if (veggies.length === 0){
+      wrap.innerHTML = '<div class="cart-empty">No vegetables yet — add your first one below.</div>';
+      return;
+    }
+    wrap.innerHTML = "";
+    veggies.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(v=>{
+      const row = document.createElement("div");
+      row.className = "manage-row";
+      row.innerHTML =
+        '<input type="text" value="'+escapeHtml(v.name)+'" data-id="'+v.id+'" data-field="name">' +
+        '<input type="number" class="price-input" value="'+v.price+'" data-id="'+v.id+'" data-field="price" min="0" step="0.5">' +
+        '<button class="del" data-id="'+v.id+'" title="Remove">✕</button>';
+      wrap.appendChild(row);
+    });
+
+    wrap.querySelectorAll('input[data-field]').forEach(inp=>{
+      inp.addEventListener("change", async (e)=>{
+        const id = e.target.dataset.id;
+        const field = e.target.dataset.field;
+        const veg = veggies.find(v=>v.id===id);
+        if (!veg) return;
+        if (field === "name"){
+          veg.name = capitalize(e.target.value.trim()) || veg.name;
+          e.target.value = veg.name;
+        } else {
+          veg.price = parseFloat(e.target.value) || 0;
+        }
+        await storageSet("veggies-list", veggies);
+        renderVegSelect();
+      });
+    });
+    wrap.querySelectorAll('button.del').forEach(btn=>{
+      btn.addEventListener("click", async (e)=>{
+        const id = e.target.dataset.id;
+        veggies = veggies.filter(v=>v.id!==id);
+        await storageSet("veggies-list", veggies);
+        renderVegSelect();
+        renderManageList();
+      });
+    });
+  }
+
+  function renderCart(){
+    const wrap = $("cartList");
+    if (cart.length === 0){
+      wrap.innerHTML = '<div class="cart-empty">Nothing added yet.</div>';
+    } else {
+      wrap.innerHTML = "";
+      cart.forEach(item=>{
+        const row = document.createElement("div");
+        row.className = "cart-line";
+        row.innerHTML =
+          '<div>'+
+            '<div class="name">'+escapeHtml(item.name)+'</div>'+
+            '<div class="meta">'+(item.displayQty!==undefined?item.displayQty:item.qty)+' '+(item.displayUnit||'kg')+' × ₹'+(item.displayPrice!==undefined?item.displayPrice:item.price)+'/'+(item.displayPriceUnit||'kg')+'</div>'+
+          '</div>'+
+          '<div class="amt">'+rupees(item.amount)+'</div>'+
+          '<button class="del" data-id="'+item.id+'" title="Remove">✕</button>';
+        wrap.appendChild(row);
+      });
+      wrap.querySelectorAll('button.del').forEach(btn=>{
+        btn.addEventListener("click", async (e)=>{
+          const id = e.target.dataset.id;
+          cart = cart.filter(i=>i.id!==id);
+          await storageSet("current-cart", cart);
+          renderCart();
+        });
+      });
+    }
+    const total = cart.reduce((s,i)=>s+i.amount,0);
+    $("totalAmt").textContent = rupees(total);
+    $("saveSheetBtn").disabled = cart.length === 0;
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- events ----------
+  function wireEvents(){
+    $("settingsToggle").addEventListener("click", ()=>{
+      const sec = $("settingsSection");
+      const open = sec.style.display === "none";
+      sec.style.display = open ? "block" : "none";
+      $("transferSection").style.display = open ? "block" : "none";
+    });
+
+    $("vegSelect").addEventListener("change", (e)=>{
+      const veg = veggies.find(v=>v.id===e.target.value);
+      if (veg){
+        $("priceInput").value = veg.price;
+        $("priceUnit").value = "kg";
+      }
+      updateLinePreview();
+    });
+    $("priceInput").addEventListener("input", updateLinePreview);
+    $("priceUnit").addEventListener("change", updateLinePreview);
+    $("qtyInput").addEventListener("input", updateLinePreview);
+    $("qtyUnit").addEventListener("change", updateLinePreview);
+
+    function qtyInKg(){
+      const raw = parseFloat($("qtyInput").value) || 0;
+      const unit = $("qtyUnit").value;
+      return unit === "g" ? raw / 1000 : raw;
+    }
+
+    const PRICE_UNIT_GRAMS = { kg: 1000, "500g": 500, "250g": 250, "100g": 100, g: 1 };
+
+    function priceInKg(){
+      const raw = parseFloat($("priceInput").value) || 0;
+      const unit = $("priceUnit").value;
+      const grams = PRICE_UNIT_GRAMS[unit] || 1000;
+      return raw * (1000 / grams);
+    }
+
+    function updateLinePreview(){
+      const pricePerKg = priceInKg();
+      const qtyKg = qtyInKg();
+      $("linePreview").textContent = rupees(pricePerKg*qtyKg);
+    }
+
+    $("addItemBtn").addEventListener("click", async ()=>{
+      const vegId = $("vegSelect").value;
+      const veg = veggies.find(v=>v.id===vegId);
+      const rawPrice = parseFloat($("priceInput").value);
+      const priceUnitVal = $("priceUnit").value;
+      const pricePerKg = priceInKg();
+      const rawQty = parseFloat($("qtyInput").value);
+      const qtyUnitVal = $("qtyUnit").value;
+      const qty = qtyInKg();
+
+      if (!veg){ showMsg($("addMsg"),"Choose a vegetable first.","err"); return; }
+      if (!rawPrice || rawPrice<=0){ showMsg($("addMsg"),"Enter a price.","err"); return; }
+      if (!rawQty || rawQty<=0){ showMsg($("addMsg"),"Enter a quantity.","err"); return; }
+
+      cart.push({
+        id: uid(),
+        name: veg.name,
+        price: pricePerKg,
+        qty,
+        amount: pricePerKg*qty,
+        displayQty: rawQty,
+        displayUnit: qtyUnitVal,
+        displayPrice: rawPrice,
+        displayPriceUnit: priceUnitVal
+      });
+      await storageSet("current-cart", cart);
+
+      // remember the latest price (per kg) as the new default for next time
+      veg.price = pricePerKg;
+      await storageSet("veggies-list", veggies);
+
+      $("vegSelect").value = "";
+      $("priceInput").value = "";
+      $("priceUnit").value = "kg";
+      $("qtyInput").value = "";
+      $("qtyUnit").value = "kg";
+      $("linePreview").textContent = "₹0.00";
+      clearMsg($("addMsg"));
+      renderCart();
+      renderManageList();
+    });
+
+    $("addVegBtn").addEventListener("click", async ()=>{
+      const name = capitalize($("newVegName").value.trim());
+      const price = parseFloat($("newVegPrice").value) || 0;
+      if (!name) return;
+      veggies.push({ id: uid(), name, price });
+      await storageSet("veggies-list", veggies);
+      $("newVegName").value = "";
+      $("newVegPrice").value = "";
+      renderVegSelect();
+      renderManageList();
+    });
+
+    $("saveUrlBtn").addEventListener("click", async ()=>{
+      webAppUrl = $("webAppUrl").value.trim();
+      await storageSet("sheet-config", { webAppUrl });
+      showMsg($("urlMsg"), "Connection saved.", "ok");
+    });
+
+    $("saveSheetBtn").addEventListener("click", saveToSheet);
+
+    $("exportBtn").addEventListener("click", ()=>{
+      const payload = { veggies, webAppUrl };
+      const code = JSON.stringify(payload);
+      $("exportOutput").value = code;
+      $("exportBlock").style.display = "block";
+      $("importBlock").style.display = "none";
+      clearMsg($("transferMsg"));
+    });
+
+    $("copyExportBtn").addEventListener("click", async ()=>{
+      const ta = $("exportOutput");
+      ta.select();
+      try{
+        await navigator.clipboard.writeText(ta.value);
+        showMsg($("transferMsg"), "Code copied. Paste it on your new device.", "ok");
+      }catch(e){
+        document.execCommand("copy");
+        showMsg($("transferMsg"), "Code selected — copy it (Ctrl/Cmd+C) and paste it on your new device.", "info");
+      }
+    });
+
+    $("showImportBtn").addEventListener("click", ()=>{
+      $("importBlock").style.display = "block";
+      $("exportBlock").style.display = "none";
+      clearMsg($("transferMsg"));
+    });
+
+    $("importBtn").addEventListener("click", async ()=>{
+      const raw = $("importInput").value.trim();
+      if (!raw){ showMsg($("transferMsg"), "Paste a setup code first.", "err"); return; }
+      let parsed;
+      try{ parsed = JSON.parse(raw); }
+      catch(e){ showMsg($("transferMsg"), "That code doesn't look valid. Copy the whole code from the other device and try again.", "err"); return; }
+
+      if (!Array.isArray(parsed.veggies)){
+        showMsg($("transferMsg"), "That code doesn't look valid. Copy the whole code from the other device and try again.", "err");
+        return;
+      }
+
+      veggies = parsed.veggies;
+      webAppUrl = parsed.webAppUrl || "";
+      await storageSet("veggies-list", veggies);
+      await storageSet("sheet-config", { webAppUrl });
+
+      $("webAppUrl").value = webAppUrl;
+      $("importInput").value = "";
+      renderVegSelect();
+      renderManageList();
+      showMsg($("transferMsg"), "Setup imported — your vegetable list and Google Sheet connection are ready on this device.", "ok");
+    });
+  }
+
+  async function saveToSheet(){
+    if (cart.length === 0) return;
+    if (!webAppUrl){
+      showMsg($("saveMsg"), "Add your Google Sheet connection URL first (tap ⚙ above).", "err");
+      $("settingsSection").style.display = "block";
+      return;
+    }
+
+    const total = cart.reduce((s,i)=>s+i.amount,0);
+    const payload = {
+      date: todayISO(),
+      items: cart.map(i => ({ name: i.name, price: i.price, qty: i.qty, amount: Math.round(i.amount*100)/100 })),
+      total: Math.round(total*100)/100
+    };
+
+    const btn = $("saveSheetBtn");
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    showMsg($("saveMsg"), "Sending to your sheet…", "info");
+
+    try{
+      await fetch(webAppUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+
+      // keep a local backup log too, in case the sheet write silently fails
+      const log = (await storageGet("purchase-log")) || [];
+      log.push(payload);
+      await storageSet("purchase-log", log.slice(-60));
+
+      cart = [];
+      await storageSet("current-cart", cart);
+      renderCart();
+      showMsg($("saveMsg"), "Saved " + rupees(payload.total) + " for " + payload.date + ". Check your sheet for the new row.", "ok");
+    }catch(err){
+      showMsg($("saveMsg"), "Could not reach the sheet. Check the connection URL and your internet, then try again — nothing was cleared.", "err");
+    }finally{
+      btn.disabled = cart.length === 0;
+      btn.textContent = "Save purchase to Google Sheet";
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
