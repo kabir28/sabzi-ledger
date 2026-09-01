@@ -285,6 +285,20 @@
     border-radius:2px;
     font-size:0.8rem;
   }
+  /* fixed footer for attribution */
+  .fixed-footer{
+    position:fixed;
+    left:0; right:0; bottom:0;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.06));
+    backdrop-filter: blur(4px);
+    border-top:1px solid var(--line);
+    padding:8px 12px;
+    text-align:center;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    z-index:9999;
+  }
+  .fixed-footer a{ color:var(--leaf-deep); text-decoration:none; font-weight:600; }
   .fixed-toggle{
     display:flex;
     gap:6px;
@@ -533,7 +547,7 @@
   // Developer-controlled links only — not editable from the app UI.
   // Update these if the GitHub repo path ever changes.
   const REPO_RAW_BASE = "https://raw.githubusercontent.com/kabir28/sabzi-ledger/main";
-  const SETUP_SPREADSHEET_URL = REPO_RAW_BASE + "/sabzi-ledger-sheet.xlsx";
+  const SETUP_SPREADSHEET_URL = REPO_RAW_BASE + "/daily-ledger-sheet.xlsx";
   const SETUP_SCRIPT_RAW_URL = REPO_RAW_BASE + "/apps-script.js";
 
   let veggies = [];       // [{id,name,price}]
@@ -1141,5 +1155,7 @@
   init();
 })();
 </script>
+</script>
+<div class="fixed-footer">Developed with ❤️ by <a href="https://github.com/kabir28" target="_blank" rel="noopener">Kabir</a></div>
 </body>
 </html>
