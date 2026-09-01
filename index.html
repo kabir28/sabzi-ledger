@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sabzi Ledger — Daily Vegetable Purchase Tracker</title>
+<title>Expense Ledger — Daily Expense Tracker</title>
 <style>
   :root{
     --paper:#FAF6EC;
@@ -148,6 +148,11 @@
     width:100%;
   }
   .btn-ghost:hover{background:var(--leaf-pale);}
+  .btn-small{
+    padding:7px 12px;
+    font-size:0.82rem;
+    width:auto;
+  }
 
   .cart-empty{
     color:var(--ink-soft);
@@ -182,6 +187,15 @@
     cursor:pointer; font-size:0.95rem; padding:2px 4px;
     flex-shrink:0;
   }
+  .subtotal-row, .discount-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:4px 2px;
+    font-size:0.88rem;
+    color:var(--ink-soft);
+  }
+  .discount-row .d-amt{ color:var(--danger); font-variant-numeric: tabular-nums; }
   .total-row{
     display:flex;
     justify-content:space-between;
@@ -200,6 +214,17 @@
     font-weight:700;
     color:var(--clay);
   }
+  .discount-field{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding-top:10px;
+    margin-top:6px;
+    border-top:1px dotted var(--line);
+  }
+  .discount-field label{font-size:0.85rem; color:var(--ink-soft);}
+  .discount-field input{width:110px; text-align:right;}
 
   details{margin-top:2px;}
   summary{
@@ -260,6 +285,40 @@
     border-radius:2px;
     font-size:0.8rem;
   }
+  .fixed-toggle{
+    display:flex;
+    gap:6px;
+    margin-bottom:2px;
+  }
+  .fixed-toggle label{
+    flex:1;
+    text-align:center;
+    font-size:0.8rem;
+    padding:8px 6px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    cursor:pointer;
+    color:var(--ink-soft);
+    background:#fff;
+  }
+  .fixed-toggle input{position:absolute; opacity:0; pointer-events:none;}
+  .fixed-toggle input:checked + span{color:var(--leaf-deep); font-weight:600;}
+  .fixed-toggle label.checked{border-color:var(--leaf); background:var(--leaf-pale); color:var(--leaf-deep); font-weight:600;}
+  .entry-mode-row{display:flex; gap:8px;}
+  .history-item{
+    padding:10px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .history-item:last-child{border-bottom:none;}
+  .history-item .h-head{
+    display:flex;
+    justify-content:space-between;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-bottom:4px;
+  }
+  .history-item .h-head b{color:var(--clay); font-variant-numeric:tabular-nums;}
+  .history-item .h-lines{font-size:0.8rem; color:var(--ink-soft); line-height:1.5;}
   footer.note{
     text-align:center;
     font-size:0.75rem;
@@ -273,7 +332,7 @@
 <div class="sheet" id="app">
   <header class="top">
     <div>
-      <h1>Sabzi Ledger</h1>
+      <h1>Expense Ledger</h1>
       <div class="date" id="todayLabel"></div>
     </div>
     <button class="gear-btn" id="settingsToggle" title="Settings" aria-label="Settings">⚙</button>
@@ -285,13 +344,27 @@
     <input type="url" id="webAppUrl" placeholder="https://script.google.com/macros/s/.../exec">
     <button class="btn btn-ghost" id="saveUrlBtn" style="margin-top:10px;">Save connection</button>
     <div id="urlMsg"></div>
+
     <details>
-      <summary>How do I get this URL?</summary>
+      <summary>Setup help — start here if you're new</summary>
       <div class="setup-steps">
-        Full copy-paste steps and the script code are in the chat reply.
-        In short: open your Google Sheet → Extensions → Apps Script → paste
-        the provided code → Deploy → New deployment → type "Web app" →
-        access "Anyone" → Deploy → copy the URL it gives you into the box above.
+        <ol>
+          <li>Download the demo spreadsheet template below and open it in Google Sheets (or File → Import if you downloaded it as .xlsx).</li>
+          <li>In that Sheet, go to Extensions → Apps Script.</li>
+          <li>Delete any starter code, then paste in the latest script — load it below and copy it.</li>
+          <li>Click Deploy → New deployment → gear icon → Web app.</li>
+          <li>Set "Execute as" to Me, and "Who has access" to Anyone. Click Deploy and authorize when prompted.</li>
+          <li>Copy the Web app URL it gives you and paste it into the box above, then tap "Save connection."</li>
+        </ol>
+      </div>
+      <div style="margin-top:12px;">
+        <a class="btn btn-ghost" id="downloadTemplateLink" href="#" target="_blank" rel="noopener" style="display:block; text-align:center; text-decoration:none;">Download demo spreadsheet</a>
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-ghost" id="loadScriptBtn">Load latest Apps Script code</button>
+        <div id="scriptLoadMsg"></div>
+        <textarea id="scriptOutput" readonly rows="6" style="display:none; width:100%; margin-top:8px; font-family:monospace; font-size:0.72rem; padding:8px; border:1px solid var(--line); border-radius:3px; resize:vertical;"></textarea>
+        <button class="btn btn-ghost" id="copyScriptBtn" style="display:none; margin-top:8px;">Copy script code</button>
       </div>
     </details>
   </section>
@@ -315,10 +388,10 @@
   </section>
 
   <section>
-    <p class="label">Add to today's purchase</p>
+    <p class="label">Add to today's expense</p>
     <div class="add-row">
       <div>
-        <label class="field-label">Vegetable</label>
+        <label class="field-label">Item</label>
         <select id="vegSelect">
           <option value="">— choose —</option>
         </select>
@@ -357,10 +430,10 @@
     </div>
 
     <details style="margin-top:16px;">
-      <summary>Manage vegetable list</summary>
+      <summary>Manage item list</summary>
       <div class="manage-list" id="manageList"></div>
       <div class="add-veg-row">
-        <input type="text" id="newVegName" placeholder="New vegetable name">
+        <input type="text" id="newVegName" placeholder="New item name">
         <input type="number" class="price-input" id="newVegPrice" placeholder="₹/kg" min="0" step="0.5">
         <button id="addVegBtn">Add</button>
       </div>
@@ -368,8 +441,75 @@
   </section>
 
   <section>
-    <p class="label">Today's purchase</p>
+    <p class="label">Add a fixed / monthly expense</p>
+    <div class="add-row">
+      <div>
+        <label class="field-label">Expense</label>
+        <select id="fixedSelect">
+          <option value="">— choose —</option>
+        </select>
+      </div>
+
+      <div id="fuelModeToggle" style="display:none;">
+        <div class="entry-mode-row fixed-toggle" id="fuelToggleRow">
+          <label id="fuelModeQtyLabel"><input type="radio" name="fuelMode" value="qty" checked><span>By price & quantity</span></label>
+          <label id="fuelModeFlatLabel"><input type="radio" name="fuelMode" value="flat"><span>Flat amount</span></label>
+        </div>
+      </div>
+
+      <div id="fuelQtyFields" style="display:none;">
+        <div class="two-col">
+          <div>
+            <label class="field-label">Price (₹/L)</label>
+            <input type="number" id="fuelPriceInput" min="0" step="0.1" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Quantity (L)</label>
+            <input type="number" id="fuelQtyInput" min="0" step="0.1" placeholder="0">
+          </div>
+        </div>
+      </div>
+
+      <div id="fixedAmountFields" style="display:none;">
+        <label class="field-label">Amount (₹)</label>
+        <input type="number" id="fixedAmountInput" min="0" step="1" placeholder="0">
+        <label class="field-label" style="margin-top:8px;">Note (optional)</label>
+        <input type="text" id="fixedNoteInput" placeholder="e.g. Flat, Mom, June bill">
+      </div>
+
+      <div class="amount-preview">
+        <span>Line amount</span>
+        <b id="fixedLinePreview">₹0.00</b>
+      </div>
+      <button class="btn btn-primary" id="addFixedBtn">+ Add expense</button>
+      <div id="addFixedMsg"></div>
+    </div>
+
+    <details style="margin-top:16px;">
+      <summary>Manage fixed/monthly expense list</summary>
+      <div class="manage-list" id="fixedManageList"></div>
+      <div class="add-veg-row">
+        <input type="text" id="newFixedName" placeholder="New expense name">
+        <button id="addFixedTypeBtn">Add</button>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <p class="label">Today's expense</p>
     <div id="cartList"><div class="cart-empty">Nothing added yet.</div></div>
+    <div class="subtotal-row">
+      <span>Subtotal</span>
+      <span id="subtotalAmt">₹0.00</span>
+    </div>
+    <div class="discount-field">
+      <label for="discountInput">Discount (₹, optional)</label>
+      <input type="number" id="discountInput" min="0" step="1" placeholder="0">
+    </div>
+    <div class="discount-row" id="discountRow" style="display:none;">
+      <span>Discount</span>
+      <span class="d-amt" id="discountAmt">− ₹0.00</span>
+    </div>
     <div class="total-row">
       <span class="t-label">Total</span>
       <span class="t-amt" id="totalAmt">₹0.00</span>
@@ -378,16 +518,30 @@
     <div id="saveMsg"></div>
   </section>
 
-  <footer class="note">Vegetable list and connection settings are saved on this device.</footer>
+  <section>
+    <p class="label">Recent purchases</p>
+    <div id="historyList"><div class="cart-empty">No saved purchases yet.</div></div>
+  </section>
+
+  <footer class="note">Item list and connection settings are saved on this device.</footer>
 </div>
 
 <script>
 (function(){
   const $ = (id) => document.getElementById(id);
 
-  let veggies = [];   // [{id,name,price}]
-  let cart = [];       // [{id,name,price,qty,amount}]
+  // Developer-controlled links only — not editable from the app UI.
+  // Update these if the GitHub repo path ever changes.
+  const REPO_RAW_BASE = "https://raw.githubusercontent.com/kabir28/sabzi-ledger/main";
+  const SETUP_SPREADSHEET_URL = REPO_RAW_BASE + "/sabzi-ledger-sheet.xlsx";
+  const SETUP_SCRIPT_RAW_URL = REPO_RAW_BASE + "/apps-script.js";
+
+  let veggies = [];       // [{id,name,price}]
+  let fixedTypes = [];    // [{id,name}] — e.g. Fuel, Electricity, EMI, Phone Bill
+  let cart = [];          // [{id,name,price,qty,amount}]
   let webAppUrl = "";
+
+  const DEFAULT_FIXED_TYPES = ["Fuel", "Electricity", "EMI", "Phone Bill", "Internet Bill"];
 
   const todayISO = () => {
     const d = new Date();
@@ -401,7 +555,7 @@
   const uid = () => Math.random().toString(36).slice(2,9);
   const capitalize = (s) => s.length ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
-  const STORAGE_PREFIX = "sabzi-ledger:";
+  const STORAGE_PREFIX = "sabzi-ledger:"; // kept as-is so existing saved data isn't lost
   async function storageGet(key){
     try{
       const raw = localStorage.getItem(STORAGE_PREFIX + key);
@@ -421,12 +575,20 @@
   // ---------- init ----------
   async function init(){
     $("todayLabel").textContent = todayPretty();
+    $("downloadTemplateLink").href = SETUP_SPREADSHEET_URL;
 
     const savedVeg = await storageGet("veggies-list");
     veggies = savedVeg || [];
 
+    const savedFixed = await storageGet("fixed-types-list");
+    fixedTypes = savedFixed || DEFAULT_FIXED_TYPES.map(name => ({ id: uid(), name }));
+    if (!savedFixed) await storageSet("fixed-types-list", fixedTypes);
+
     const savedCart = await storageGet("current-cart");
     cart = savedCart || [];
+
+    const savedDiscount = await storageGet("current-discount");
+    $("discountInput").value = savedDiscount || "";
 
     const savedCfg = await storageGet("sheet-config");
     webAppUrl = (savedCfg && savedCfg.webAppUrl) || "";
@@ -434,11 +596,14 @@
 
     renderVegSelect();
     renderManageList();
+    renderFixedSelect();
+    renderFixedManageList();
     renderCart();
+    renderHistory();
     wireEvents();
   }
 
-  // ---------- rendering ----------
+  // ---------- rendering: regular items ----------
   function renderVegSelect(){
     const sel = $("vegSelect");
     const current = sel.value;
@@ -455,7 +620,7 @@
   function renderManageList(){
     const wrap = $("manageList");
     if (veggies.length === 0){
-      wrap.innerHTML = '<div class="cart-empty">No vegetables yet — add your first one below.</div>';
+      wrap.innerHTML = '<div class="cart-empty">No items yet — add your first one below.</div>';
       return;
     }
     wrap.innerHTML = "";
@@ -496,6 +661,97 @@
     });
   }
 
+  // ---------- rendering: fixed/monthly expense types ----------
+  function renderFixedSelect(){
+    const sel = $("fixedSelect");
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— choose —</option>';
+    fixedTypes.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(f=>{
+      const opt = document.createElement("option");
+      opt.value = f.id;
+      opt.textContent = f.name;
+      sel.appendChild(opt);
+    });
+    if (fixedTypes.some(f=>f.id===current)) sel.value = current;
+  }
+
+  function renderFixedManageList(){
+    const wrap = $("fixedManageList");
+    if (fixedTypes.length === 0){
+      wrap.innerHTML = '<div class="cart-empty">No fixed expenses yet — add one below.</div>';
+      return;
+    }
+    wrap.innerHTML = "";
+    fixedTypes.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(f=>{
+      const row = document.createElement("div");
+      row.className = "manage-row";
+      row.innerHTML =
+        '<input type="text" value="'+escapeHtml(f.name)+'" data-id="'+f.id+'" data-field="name">' +
+        '<button class="del" data-id="'+f.id+'" title="Remove">✕</button>';
+      wrap.appendChild(row);
+    });
+    wrap.querySelectorAll('input[data-field]').forEach(inp=>{
+      inp.addEventListener("change", async (e)=>{
+        const id = e.target.dataset.id;
+        const f = fixedTypes.find(x=>x.id===id);
+        if (!f) return;
+        f.name = capitalize(e.target.value.trim()) || f.name;
+        e.target.value = f.name;
+        await storageSet("fixed-types-list", fixedTypes);
+        renderFixedSelect();
+      });
+    });
+    wrap.querySelectorAll('button.del').forEach(btn=>{
+      btn.addEventListener("click", async (e)=>{
+        const id = e.target.dataset.id;
+        fixedTypes = fixedTypes.filter(f=>f.id!==id);
+        await storageSet("fixed-types-list", fixedTypes);
+        renderFixedSelect();
+        renderFixedManageList();
+      });
+    });
+  }
+
+  function isFuelSelected(){
+    const f = fixedTypes.find(x=>x.id===$("fixedSelect").value);
+    return !!f && f.name.trim().toLowerCase() === "fuel";
+  }
+
+  function updateFixedFieldVisibility(){
+    const fixedId = $("fixedSelect").value;
+    if (!fixedId){
+      $("fuelModeToggle").style.display = "none";
+      $("fuelQtyFields").style.display = "none";
+      $("fixedAmountFields").style.display = "none";
+      $("fixedLinePreview").textContent = "₹0.00";
+      return;
+    }
+    if (isFuelSelected()){
+      $("fuelModeToggle").style.display = "block";
+      const mode = document.querySelector('input[name="fuelMode"]:checked').value;
+      $("fuelQtyFields").style.display = mode === "qty" ? "block" : "none";
+      $("fixedAmountFields").style.display = mode === "flat" ? "block" : "none";
+    } else {
+      $("fuelModeToggle").style.display = "none";
+      $("fuelQtyFields").style.display = "none";
+      $("fixedAmountFields").style.display = "block";
+    }
+    updateFixedLinePreview();
+  }
+
+  function updateFixedLinePreview(){
+    let amount = 0;
+    if (isFuelSelected() && document.querySelector('input[name="fuelMode"]:checked').value === "qty"){
+      const price = parseFloat($("fuelPriceInput").value) || 0;
+      const qty = parseFloat($("fuelQtyInput").value) || 0;
+      amount = price * qty;
+    } else {
+      amount = parseFloat($("fixedAmountInput").value) || 0;
+    }
+    $("fixedLinePreview").textContent = rupees(amount);
+  }
+
+  // ---------- rendering: cart / totals ----------
   function renderCart(){
     const wrap = $("cartList");
     if (cart.length === 0){
@@ -505,10 +761,11 @@
       cart.forEach(item=>{
         const row = document.createElement("div");
         row.className = "cart-line";
+        const meta = item.metaText || ((item.displayQty!==undefined?item.displayQty:item.qty)+' '+(item.displayUnit||'kg')+' × ₹'+(item.displayPrice!==undefined?item.displayPrice:item.price)+'/'+(item.displayPriceUnit||'kg'));
         row.innerHTML =
           '<div>'+
             '<div class="name">'+escapeHtml(item.name)+'</div>'+
-            '<div class="meta">'+(item.displayQty!==undefined?item.displayQty:item.qty)+' '+(item.displayUnit||'kg')+' × ₹'+(item.displayPrice!==undefined?item.displayPrice:item.price)+'/'+(item.displayPriceUnit||'kg')+'</div>'+
+            '<div class="meta">'+escapeHtml(meta)+'</div>'+
           '</div>'+
           '<div class="amt">'+rupees(item.amount)+'</div>'+
           '<button class="del" data-id="'+item.id+'" title="Remove">✕</button>';
@@ -523,9 +780,47 @@
         });
       });
     }
-    const total = cart.reduce((s,i)=>s+i.amount,0);
-    $("totalAmt").textContent = rupees(total);
+    updateTotals();
+  }
+
+  function updateTotals(){
+    const subtotal = cart.reduce((s,i)=>s+i.amount,0);
+    const discount = Math.max(0, parseFloat($("discountInput").value) || 0);
+    const net = Math.max(0, subtotal - discount);
+
+    $("subtotalAmt").textContent = rupees(subtotal);
+    if (discount > 0){
+      $("discountRow").style.display = "flex";
+      $("discountAmt").textContent = "− " + rupees(discount);
+    } else {
+      $("discountRow").style.display = "none";
+    }
+    $("totalAmt").textContent = rupees(net);
     $("saveSheetBtn").disabled = cart.length === 0;
+  }
+
+  // ---------- rendering: purchase history ----------
+  function renderHistory(){
+    storageGet("purchase-log").then(log=>{
+      log = log || [];
+      const wrap = $("historyList");
+      if (log.length === 0){
+        wrap.innerHTML = '<div class="cart-empty">No saved purchases yet.</div>';
+        return;
+      }
+      const recent = log.slice(-5).reverse();
+      wrap.innerHTML = "";
+      recent.forEach(p=>{
+        const div = document.createElement("div");
+        div.className = "history-item";
+        const lines = p.items.map(i => escapeHtml(i.name) + " — " + rupees(i.amount)).join("<br>");
+        const discountLine = p.discount ? ("<br>Discount: − " + rupees(p.discount)) : "";
+        div.innerHTML =
+          '<div class="h-head"><span>'+escapeHtml(p.date)+'</span><b>'+rupees(p.total)+'</b></div>'+
+          '<div class="h-lines">'+lines+discountLine+'</div>';
+        wrap.appendChild(div);
+      });
+    });
   }
 
   function escapeHtml(s){
@@ -585,7 +880,7 @@
       const qtyUnitVal = $("qtyUnit").value;
       const qty = qtyInKg();
 
-      if (!veg){ showMsg($("addMsg"),"Choose a vegetable first.","err"); return; }
+      if (!veg){ showMsg($("addMsg"),"Choose an item first.","err"); return; }
       if (!rawPrice || rawPrice<=0){ showMsg($("addMsg"),"Enter a price.","err"); return; }
       if (!rawQty || rawQty<=0){ showMsg($("addMsg"),"Enter a quantity.","err"); return; }
 
@@ -629,16 +924,103 @@
       renderManageList();
     });
 
+    // ---- fixed/monthly expense entry ----
+    $("fixedSelect").addEventListener("change", updateFixedFieldVisibility);
+    $("fuelToggleRow").addEventListener("change", updateFixedFieldVisibility);
+    $("fuelPriceInput").addEventListener("input", updateFixedLinePreview);
+    $("fuelQtyInput").addEventListener("input", updateFixedLinePreview);
+    $("fixedAmountInput").addEventListener("input", updateFixedLinePreview);
+
+    $("addFixedBtn").addEventListener("click", async ()=>{
+      const fixedId = $("fixedSelect").value;
+      const f = fixedTypes.find(x=>x.id===fixedId);
+      if (!f){ showMsg($("addFixedMsg"), "Choose an expense first.", "err"); return; }
+
+      let amount, name, metaText, price, qty;
+      if (isFuelSelected() && document.querySelector('input[name="fuelMode"]:checked').value === "qty"){
+        price = parseFloat($("fuelPriceInput").value) || 0;
+        qty = parseFloat($("fuelQtyInput").value) || 0;
+        if (!price || price<=0){ showMsg($("addFixedMsg"),"Enter a price per litre.","err"); return; }
+        if (!qty || qty<=0){ showMsg($("addFixedMsg"),"Enter the litres purchased.","err"); return; }
+        amount = price*qty;
+        name = f.name;
+        metaText = qty + " L × ₹" + price + "/L";
+      } else {
+        amount = parseFloat($("fixedAmountInput").value) || 0;
+        if (!amount || amount<=0){ showMsg($("addFixedMsg"),"Enter an amount.","err"); return; }
+        const note = $("fixedNoteInput").value.trim();
+        name = note ? (f.name + "-" + note) : f.name;
+        price = amount;
+        qty = 1;
+        metaText = "Flat amount";
+      }
+
+      cart.push({ id: uid(), name, price, qty, amount, metaText });
+      await storageSet("current-cart", cart);
+
+      $("fixedSelect").value = "";
+      $("fuelPriceInput").value = "";
+      $("fuelQtyInput").value = "";
+      $("fixedAmountInput").value = "";
+      $("fixedNoteInput").value = "";
+      document.querySelector('input[name="fuelMode"][value="qty"]').checked = true;
+      updateFixedFieldVisibility();
+      clearMsg($("addFixedMsg"));
+      renderCart();
+    });
+
+    $("addFixedTypeBtn").addEventListener("click", async ()=>{
+      const name = capitalize($("newFixedName").value.trim());
+      if (!name) return;
+      fixedTypes.push({ id: uid(), name });
+      await storageSet("fixed-types-list", fixedTypes);
+      $("newFixedName").value = "";
+      renderFixedSelect();
+      renderFixedManageList();
+    });
+
+    $("discountInput").addEventListener("input", async ()=>{
+      await storageSet("current-discount", $("discountInput").value);
+      updateTotals();
+    });
+
     $("saveUrlBtn").addEventListener("click", async ()=>{
       webAppUrl = $("webAppUrl").value.trim();
       await storageSet("sheet-config", { webAppUrl });
       showMsg($("urlMsg"), "Connection saved.", "ok");
     });
 
+    $("loadScriptBtn").addEventListener("click", async ()=>{
+      showMsg($("scriptLoadMsg"), "Fetching the latest script from GitHub…", "info");
+      try{
+        const res = await fetch(SETUP_SCRIPT_RAW_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const code = await res.text();
+        $("scriptOutput").value = code;
+        $("scriptOutput").style.display = "block";
+        $("copyScriptBtn").style.display = "block";
+        clearMsg($("scriptLoadMsg"));
+      }catch(e){
+        showMsg($("scriptLoadMsg"), "Couldn't load the script right now (" + e.message + "). Check your internet and try again.", "err");
+      }
+    });
+
+    $("copyScriptBtn").addEventListener("click", async ()=>{
+      const ta = $("scriptOutput");
+      ta.select();
+      try{
+        await navigator.clipboard.writeText(ta.value);
+        showMsg($("scriptLoadMsg"), "Script copied — paste it into the Apps Script editor.", "ok");
+      }catch(e){
+        document.execCommand("copy");
+        showMsg($("scriptLoadMsg"), "Script selected — copy it (Ctrl/Cmd+C) and paste it into the Apps Script editor.", "info");
+      }
+    });
+
     $("saveSheetBtn").addEventListener("click", saveToSheet);
 
     $("exportBtn").addEventListener("click", ()=>{
-      const payload = { veggies, webAppUrl };
+      const payload = { veggies, fixedTypes, webAppUrl };
       const code = JSON.stringify(payload);
       $("exportOutput").value = code;
       $("exportBlock").style.display = "block";
@@ -677,15 +1059,19 @@
       }
 
       veggies = parsed.veggies;
+      fixedTypes = Array.isArray(parsed.fixedTypes) ? parsed.fixedTypes : DEFAULT_FIXED_TYPES.map(name => ({ id: uid(), name }));
       webAppUrl = parsed.webAppUrl || "";
       await storageSet("veggies-list", veggies);
+      await storageSet("fixed-types-list", fixedTypes);
       await storageSet("sheet-config", { webAppUrl });
 
       $("webAppUrl").value = webAppUrl;
       $("importInput").value = "";
       renderVegSelect();
       renderManageList();
-      showMsg($("transferMsg"), "Setup imported — your vegetable list and Google Sheet connection are ready on this device.", "ok");
+      renderFixedSelect();
+      renderFixedManageList();
+      showMsg($("transferMsg"), "Setup imported — your item list and Google Sheet connection are ready on this device.", "ok");
     });
   }
 
@@ -697,11 +1083,16 @@
       return;
     }
 
-    const total = cart.reduce((s,i)=>s+i.amount,0);
+    const subtotal = cart.reduce((s,i)=>s+i.amount,0);
+    const discount = Math.max(0, parseFloat($("discountInput").value) || 0);
+    const net = Math.max(0, subtotal - discount);
+
     const payload = {
       date: todayISO(),
       items: cart.map(i => ({ name: i.name, price: i.price, qty: i.qty, amount: Math.round(i.amount*100)/100 })),
-      total: Math.round(total*100)/100
+      subtotal: Math.round(subtotal*100)/100,
+      discount: Math.round(discount*100)/100,
+      total: Math.round(net*100)/100
     };
 
     const btn = $("saveSheetBtn");
@@ -726,14 +1117,18 @@
         throw new Error(resultText || ("HTTP " + res.status));
       }
 
-      // keep a local backup log too, as a convenience copy
+      // keep a local backup log too, as a convenience copy, and as the
+      // source for the "Recent purchases" list in this app
       const log = (await storageGet("purchase-log")) || [];
       log.push(payload);
       await storageSet("purchase-log", log.slice(-60));
 
       cart = [];
       await storageSet("current-cart", cart);
+      $("discountInput").value = "";
+      await storageSet("current-discount", "");
       renderCart();
+      renderHistory();
       showMsg($("saveMsg"), "Saved " + rupees(payload.total) + " for " + payload.date + ". Check your sheet for the new row.", "ok");
     }catch(err){
       showMsg($("saveMsg"), "Could not save to the sheet (" + err.message + "). Check the connection URL, that the script is deployed with the latest version, and your internet, then try again — nothing was cleared.", "err");
