@@ -58,6 +58,7 @@ function syncVegetableLists_(ss, vegNames) {
 			state.existing[name] = true;
 			state.grandTotalRow += 1;
 		});
+		ensureMonthlySummaryDiscount_(ms);
 	}
 
 	var pc = ss.getSheetByName("Price Comparison");
@@ -82,8 +83,8 @@ function syncVegetableLists_(ss, vegNames) {
 				if (pcDataRows > 0) {
 					var zeros = [];
 					for (var zr = 0; zr < pcDataRows; zr++) zeros.push([0]);
-					pc.getRange(4, col, pcDataRows, 1).clearContent();
 					pc.getRange(4, col, pcDataRows, 1).setValues(zeros);
+					sanitizeErrorCellsInRange_(pc, 4, col, pcDataRows, 1);
 				} else {
 					pc.getRange(4, col, Math.max(pc.getMaxRows() - 3, 1), 1).clearContent();
 				}
@@ -93,10 +94,12 @@ function syncVegetableLists_(ss, vegNames) {
 			var newCol = pc.getLastColumn() + 1;
 			pc.insertColumnAfter(newCol - 1);
 			pc.getRange(3, newCol).setValue(name);
+			pc.getRange(4, newCol, Math.max(pc.getMaxRows() - 3, 1), 1).clearContent();
 			if (pcDataRows > 0) {
 				var zerosEnd = [];
 				for (var zr2 = 0; zr2 < pcDataRows; zr2++) zerosEnd.push([0]);
 				pc.getRange(4, newCol, pcDataRows, 1).setValues(zerosEnd);
+				sanitizeErrorCellsInRange_(pc, 4, newCol, pcDataRows, 1);
 			}
 			existing[name] = true;
 		});
@@ -105,6 +108,64 @@ function syncVegetableLists_(ss, vegNames) {
 	}
 
 	return notes;
+}
+
+function ensureMonthlySummaryDiscount_(ms) {
+	if (!ms) return;
+	var lastRow = ms.getLastRow();
+	var lastCol = ms.getLastColumn();
+	if (lastRow < 5 || lastCol < 2) return;
+
+	var labels = ms.getRange(1, 1, lastRow, 1).getValues();
+	var grandTotalRow = -1;
+	var discountRow = -1;
+	for (var r = 4; r < labels.length; r++) {
+		var label = labels[r][0];
+		if (typeof label !== "string") continue;
+		var normalized = label.trim().toLowerCase();
+		if (normalized === "grand total") {
+			grandTotalRow = r + 1;
+			break;
+		}
+		if (normalized === "discount") discountRow = r + 1;
+	}
+	if (grandTotalRow === -1) return;
+
+	if (discountRow === -1) {
+		ms.insertRowBefore(grandTotalRow);
+		discountRow = grandTotalRow;
+		grandTotalRow += 1;
+		var templateRow = discountRow - 1;
+		if (templateRow >= 5 && lastCol >= 2) {
+			var templateFormulas = ms.getRange(templateRow, 2, 1, lastCol - 1).getFormulasR1C1();
+			ms.getRange(discountRow, 2, 1, lastCol - 1).setFormulasR1C1(templateFormulas);
+		}
+		ms.getRange(discountRow, 1).setValue("Discount");
+	}
+
+	// Include the negative Discount row in the existing summary total.
+	var totalFormulas = [[]];
+	for (var c = 2; c <= lastCol; c++) totalFormulas[0].push("=SUM(R5C:R[-1]C)");
+	ms.getRange(grandTotalRow, 2, 1, lastCol - 1).setFormulasR1C1(totalFormulas);
+}
+
+function sanitizeErrorCellsInRange_(sheet, startRow, startCol, numRows, numCols) {
+	if (!sheet || numRows <= 0 || numCols <= 0) return 0;
+	var values = sheet.getRange(startRow, startCol, numRows, numCols).getValues();
+	var changed = 0;
+	for (var r = 0; r < values.length; r++) {
+		for (var c = 0; c < values[r].length; c++) {
+			var cellVal = values[r][c];
+			if (typeof cellVal === "string" && cellVal.length > 0 && cellVal.charAt(0) === "#") {
+				values[r][c] = 0;
+				changed++;
+			}
+		}
+	}
+	if (changed > 0) {
+		sheet.getRange(startRow, startCol, numRows, numCols).setValues(values);
+	}
+	return changed;
 }
 
 function updatePriceComparison_(ss, dateObj, items) {
@@ -259,13 +320,13 @@ function cleanPriceComparisonErrorsAndLog(pc) {
 	var dataRowsAll = Math.max(lastRowAll - 3, 0);
 	if (dataRowsAll <= 0 || lastColAll <= 1) { Logger.log('clean: no data rows'); return; }
 	var vals = pc.getRange(4, 2, dataRowsAll, lastColAll - 1).getValues();
-	var forms = pc.getRange(4, 2, dataRowsAll, lastColAll - 1).getFormulas();
 	var changed = 0;
 	var details = [];
 	for (var r = 0; r < vals.length; r++) {
 		for (var c = 0; c < vals[r].length; c++) {
-			if (forms[r][c] === "" && typeof vals[r][c] === 'string' && vals[r][c].length > 0 && vals[r][c].charAt(0) === '#') {
-				details.push({row: 4 + r, col: 2 + c, old: vals[r][c]});
+			var cellVal = vals[r][c];
+			if (typeof cellVal === 'string' && cellVal.length > 0 && cellVal.charAt(0) === '#') {
+				details.push({row: 4 + r, col: 2 + c, old: cellVal});
 				vals[r][c] = 0;
 				changed++;
 			}
@@ -306,5 +367,4 @@ function doPost(e) {
 
 function doGet(e) { return ContentService.createTextOutput("Expense Ledger bridge is live. POST purchase data here; GET is just a health check."); }
 
-// --- End cleaned script ---
-
+// --- End cleaned script --- Discount added
